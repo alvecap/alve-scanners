@@ -1,0 +1,50 @@
+name: Probe Sportcash
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Playwright
+        run: npm i playwright@1.49.1 --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Sonde
+        run: |
+          cat > probe.js <<'EOF'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch();
+            const ctx = await browser.newContext({ locale: 'fr-FR', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36' });
+            const page = await ctx.newPage();
+            const seen = [];
+            page.on('response', async (res) => {
+              try {
+                const u = res.url();
+                const ct = (res.headers()['content-type'] || '');
+                if (!/json|javascript/.test(ct)) return;
+                if (!/sport|quote|cote|palinsesto|avveniment|manifest|api|xsport/i.test(u)) return;
+                if (seen.find((s) => s.url === u)) return;
+                const body = await res.text();
+                seen.push({ url: u, status: res.status(), len: body.length, head: body.slice(0, 240) });
+              } catch {}
+            });
+            await page.goto('https://sportcash.ci/sport-home', { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await page.waitForTimeout(4000);
+            for (const t of ['Accepter', 'Accetta', 'J\'accepte', 'Tout accepter', 'OK']) {
+              const b = page.locator('button:has-text("' + t + '")').first();
+              if (await b.count()) { await b.click().catch(() => {}); break; }
+            }
+            await page.waitForTimeout(3000);
+            const title = await page.title();
+            const text = (await page.innerText('body')).replace(/\s+/g, ' ').slice(0, 600);
+            console.log('TITRE:', title);
+            console.log('TEXTE:', text);
+            console.log('RESEAU (' + seen.length + '):');
+            for (const s of seen.slice(0, 40)) console.log('---', s.status, s.url, '|', s.head.replace(/\s+/g, ' '));
+            await browser.close();
+          })();
+          EOF
+          node probe.js
