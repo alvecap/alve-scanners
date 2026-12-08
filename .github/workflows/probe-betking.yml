@@ -1,0 +1,30 @@
+name: Sonde BetKing
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Code des scanners
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/spaces/verol333/bot/raw/main/source.b64" -o "$RUNNER_TEMP/source.b64"
+          mkdir -p "$RUNNER_TEMP/code"
+          base64 -d "$RUNNER_TEMP/source.b64" | tar xz -C "$RUNNER_TEMP/code" --strip-components=1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Dependances
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: npm install --no-audit --no-fund
+      - name: Navigateur
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: npx playwright install --with-deps chromium
+      - name: Sonde
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: node probe-betking.mjs
