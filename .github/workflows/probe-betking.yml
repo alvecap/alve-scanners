@@ -6,7 +6,7 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Code des scanners
@@ -22,11 +22,21 @@ jobs:
       - name: Dependances
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: npm install --no-audit --no-fund
+      - name: Build
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: npm run build
       - name: Navigateur
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: npx playwright install --with-deps chromium
-      - name: Sonde navigateur BetKing
+      - name: Cycle pre-match football
         working-directory: ${{ runner.temp }}/code/arbitrage-service
-        run: |
-          node -e "require('fs').writeFileSync('probe2.mjs', Buffer.from('aW1wb3J0IHsgY2hyb21pdW0gfSBmcm9tICdwbGF5d3JpZ2h0JzsKY29uc3QgQ0ROID0gJ2h0dHBzOi8vc3BvcnRzYXBpY2RuLWRlc2t0b3AuYmV0a2luZy5jb20nOwpjb25zdCBVQSA9ICdNb3ppbGxhLzUuMCAoV2luZG93cyBOVCAxMC4wOyBXaW42NDsgeDY0KSBBcHBsZVdlYktpdC81MzcuMzYgKEtIVE1MLCBsaWtlIEdlY2tvKSBDaHJvbWUvMTI2LjAuMC4wIFNhZmFyaS81MzcuMzYnOwpjb25zdCBicm93c2VyID0gYXdhaXQgY2hyb21pdW0ubGF1bmNoKHsgaGVhZGxlc3M6IHRydWUsIGFyZ3M6IFsnLS1uby1zYW5kYm94JywgJy0tZGlzYWJsZS1ibGluay1mZWF0dXJlcz1BdXRvbWF0aW9uQ29udHJvbGxlZCcsICctLWRpc2FibGUtZGV2LXNobS11c2FnZSddIH0pOwpjb25zdCBjdHggPSBhd2FpdCBicm93c2VyLm5ld0NvbnRleHQoeyB1c2VyQWdlbnQ6IFVBLCBsb2NhbGU6ICdlbi1VUycsIHZpZXdwb3J0OiB7IHdpZHRoOiAxMzY2LCBoZWlnaHQ6IDkwMCB9IH0pOwphd2FpdCBjdHguYWRkSW5pdFNjcmlwdCgoKSA9PiB7IE9iamVjdC5kZWZpbmVQcm9wZXJ0eShuYXZpZ2F0b3IsICd3ZWJkcml2ZXInLCB7IGdldDogKCkgPT4gdW5kZWZpbmVkIH0pOyB9KTsKY29uc3QgcGFnZSA9IGF3YWl0IGN0eC5uZXdQYWdlKCk7CmF3YWl0IHBhZ2UuZ290byhDRE4gKyAnL2FwaS9zZXR0aW5ncy9nbG9iYWx2YXJpYWJsZXMnLCB7IHdhaXRVbnRpbDogJ2RvbWNvbnRlbnRsb2FkZWQnLCB0aW1lb3V0OiA0NTAwMCB9KS5jYXRjaCgoZSkgPT4gY29uc29sZS5sb2coJ2dvdG8gZXJyJywgZS5tZXNzYWdlKSk7CmZvciAobGV0IGkgPSAwOyBpIDwgMTI7IGkrKykgewogIGNvbnN0IHQgPSBhd2FpdCBwYWdlLnRpdGxlKCkuY2F0Y2goKCkgPT4gJycpOwogIGNvbnNvbGUubG9nKCdUSVRSRScsIGksIEpTT04uc3RyaW5naWZ5KHQpKTsKICBpZiAoIS9qdXN0IGEgbW9tZW50L2kudGVzdCh0KSkgYnJlYWs7CiAgYXdhaXQgbmV3IFByb21pc2UoKHIpID0+IHNldFRpbWVvdXQociwgMjUwMCkpOwp9CmNvbnN0IG1lbnUgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKGFzeW5jIChwKSA9PiB7CiAgdHJ5IHsgY29uc3QgciA9IGF3YWl0IGZldGNoKHAsIHsgaGVhZGVyczogeyBhY2NlcHQ6ICdhcHBsaWNhdGlvbi9qc29uLCB0ZXh0L3BsYWluLCAqLyonIH0gfSk7IHJldHVybiB7IHM6IHIuc3RhdHVzLCB0OiAoYXdhaXQgci50ZXh0KCkpLnNsaWNlKDAsIDE0MCkgfTsgfQogIGNhdGNoIChlKSB7IHJldHVybiB7IHM6IDAsIHQ6IFN0cmluZyhlKSB9OyB9Cn0sICcvYXBpL2ZlZWRzL3ByZW1hdGNoL21hdGNoZXMvY3VzdG9tbWVudS9lbi80Jyk7CmNvbnNvbGUubG9nKCdNRU5VJywgbWVudS5zLCBTdHJpbmcobWVudS50KS5yZXBsYWNlKC9ccysvZywgJyAnKSk7CmF3YWl0IGJyb3dzZXIuY2xvc2UoKTsK','base64').toString())"
-          node probe2.mjs
+        env:
+          WEBHOOK_URL: http://127.0.0.1:9/cycle
+          WEBHOOK_SECRET: sonde
+          SCAN_SPORTS: football
+          MAX_MATCHES: "400"
+          PREMATCH_DURATION_MINUTES: "1"
+          PREMATCH_INTERVAL_MS: "300000"
+          HORIZON_HOURS: "24"
+          MIN_PROFIT_PREMATCH: "0.5"
+        run: timeout 600 node dist/action.min.js prematch || true
