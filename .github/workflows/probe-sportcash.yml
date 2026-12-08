@@ -4,50 +4,31 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm i playwright@1.49.1 --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Sonde
+      - name: Config
         run: |
           cat > probe.js <<'EOF'
           const { chromium } = require('playwright');
           (async () => {
             const browser = await chromium.launch();
-            const ctx = await browser.newContext({ locale: 'fr-FR', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36' });
-            const page = await ctx.newPage();
-            const seen = new Map();
-            page.on('response', async (res) => {
-              try {
-                const t = res.request().resourceType();
-                if (t !== 'xhr' && t !== 'fetch') return;
-                const u = res.url();
-                if (seen.has(u)) return;
-                const body = await res.text().catch(() => '');
-                seen.set(u, { status: res.status(), len: body.length, head: body.slice(0, 260) });
-              } catch {}
-            });
+            const page = await (await browser.newContext({ locale: 'fr-FR' })).newPage();
             await page.goto('https://sportcash.ci/sport', { waitUntil: 'domcontentloaded', timeout: 60000 });
-            await page.waitForTimeout(7000);
-            for (const t of ['Accepter', 'Accetta', 'Tout accepter']) {
-              const b = page.locator('button:has-text("' + t + '")').first();
-              if (await b.count()) { await b.click().catch(() => {}); break; }
-            }
-            await page.waitForTimeout(3000);
-            for (const label of ['Champions League', 'Football', 'Premier League']) {
-              const el = page.locator('text=' + label).first();
-              if (await el.count()) { await el.click({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(9000); break; }
-            }
-            const url = page.url();
-            const txt = (await page.innerText('body')).replace(/\s+/g, ' ').slice(0, 400);
-            console.log('URL:', url);
-            console.log('TEXTE:', txt);
-            const big = [...seen.entries()].filter(([, v]) => v.len > 3000);
-            console.log('GROS (' + big.length + ')');
-            for (const [u, v] of big) console.log('===', v.status, v.len, '|', u, '|', v.head.replace(/\s+/g, ' '));
+            await page.waitForTimeout(9000);
+            const info = await page.evaluate(() => ({
+              api: window.appConfig && window.appConfig.api ? window.appConfig.api : null,
+              conf: localStorage.getItem('xs_conf'),
+              keys: window.appConfig ? Object.keys(window.appConfig) : [],
+            }));
+            console.log('API:', JSON.stringify(info.api));
+            console.log('CONF:', String(info.conf).slice(0, 1200));
+            console.log('KEYS:', JSON.stringify(info.keys));
             await browser.close();
+            process.exit(0);
           })();
           EOF
           node probe.js
