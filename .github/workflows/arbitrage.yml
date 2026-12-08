@@ -1,0 +1,70 @@
+name: Arbitrage — scanners
+
+# Dépôt public : minutes GitHub illimitées. Le code des scanners n'est pas ici :
+# il est téléchargé à chaque créneau depuis l'espace d'hébergement privé.
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Durée d'un créneau en minutes
+        default: "350"
+  schedule:
+    - cron: "5 0,6,12,18 * * *"
+
+concurrency:
+  group: arbitrage-${{ matrix.mode }}-${{ matrix.sport }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: ${{ matrix.mode }} — ${{ matrix.sport }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [live, prematch]
+        sport: [football, tennis, basket, hockey, volleyball, table_tennis, handball]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Récupérer le code des scanners
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $HF_TOKEN" \
+            "https://huggingface.co/spaces/verol333/bot/raw/main/source.b64" -o "$RUNNER_TEMP/source.b64"
+          mkdir -p "$RUNNER_TEMP/code"
+          base64 -d "$RUNNER_TEMP/source.b64" | tar xz -C "$RUNNER_TEMP/code" --strip-components=1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Dépendances
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: npm run build
+
+      - name: Boucle de scan
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: node dist/action.min.js ${{ matrix.mode }}
+        env:
+          WEBHOOK_URL: https://al-ve-pro.base44.app/functions/arbitrageWebhook
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+          JINA_API_KEY_2: ${{ secrets.JINA_API_KEY_2 }}
+          SCAN_SPORTS: ${{ matrix.sport }}
+          SCAN_DURATION_MINUTES: ${{ github.event.inputs.duration || '350' }}
+          PREMATCH_DURATION_MINUTES: ${{ github.event.inputs.duration || '350' }}
+          LIVE_INTERVAL_MS: "7000"
+          PROXY_CACHE_TTL_MS: "10000"
+          PREMATCH_INTERVAL_MS: "300000"
+          HORIZON_HOURS: "72"
+          MAX_MATCHES: ${{ matrix.mode == 'prematch' && '5000' || matrix.sport == 'football' && '9007199254740991' || '150' }}
+          MIN_PROFIT_LIVE: "0.5"
+          MIN_PROFIT_PREMATCH: "0.5"
