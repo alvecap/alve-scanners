@@ -10,23 +10,28 @@ jobs:
         with:
           node-version: 20
       - run: npm i playwright@1.49.1 --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Config
+      - name: Reseau
         run: |
           cat > probe.js <<'EOF'
           const { chromium } = require('playwright');
           (async () => {
             const browser = await chromium.launch();
             const page = await (await browser.newContext({ locale: 'fr-FR' })).newPage();
+            const reqs = [];
+            page.on('request', (r) => reqs.push({ t: Date.now(), url: r.url(), type: r.resourceType(), method: r.method() }));
             await page.goto('https://sportcash.ci/sport', { waitUntil: 'domcontentloaded', timeout: 60000 });
             await page.waitForTimeout(9000);
-            const info = await page.evaluate(() => ({
-              api: window.appConfig && window.appConfig.api ? window.appConfig.api : null,
-              conf: localStorage.getItem('xs_conf'),
-              keys: window.appConfig ? Object.keys(window.appConfig) : [],
-            }));
-            console.log('API:', JSON.stringify(info.api));
-            console.log('CONF:', String(info.conf).slice(0, 1200));
-            console.log('KEYS:', JSON.stringify(info.keys));
+            const mark = Date.now();
+            console.log('AVANT:', reqs.filter(r => /XSportDatastore/.test(r.url)).map(r => r.url.split('?')[0]).join(' | '));
+            const target = page.locator('text=Champions League').first();
+            console.log('CIBLES:', await page.locator('text=Champions League').count());
+            if (await target.count()) await target.click({ timeout: 8000 }).catch((e) => console.log('CLIC ERR', e.message.slice(0, 80)));
+            await page.waitForTimeout(12000);
+            const after = reqs.filter((r) => r.t >= mark).map((r) => r.type + ' ' + r.method + ' ' + r.url.slice(0, 220));
+            console.log('APRES (' + after.length + '):');
+            for (const a of after.slice(0, 30)) console.log('>>', a);
+            const globals = await page.evaluate(() => Object.keys(window).filter((k) => /api|xsport|xs_|conf/i.test(k)).slice(0, 40));
+            console.log('GLOBALS:', JSON.stringify(globals));
             await browser.close();
             process.exit(0);
           })();
