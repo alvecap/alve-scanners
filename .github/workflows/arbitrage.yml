@@ -49,6 +49,14 @@ jobs:
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: npm run build
 
+      # BetKing est derrière Cloudflare : ses cotes ne se lisent que depuis un vrai
+      # Chromium lancé sur le runner. Sans ce navigateur, BetKing ne remonte aucune
+      # opportunité (il ne joue qu'en pré-match, d'où la condition).
+      - name: Navigateur (BetKing)
+        if: matrix.mode == 'prematch'
+        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        run: npx playwright install --with-deps chromium
+
       - name: Boucle de scan
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: node dist/action.min.js ${{ matrix.mode }}
