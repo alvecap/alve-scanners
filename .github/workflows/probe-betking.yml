@@ -25,6 +25,29 @@ jobs:
       - name: Navigateur
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: npx playwright install --with-deps chromium
-      - name: Sonde
+      - name: Sonde navigateur BetKing
         working-directory: ${{ runner.temp }}/code/arbitrage-service
-        run: node probe-betking.mjs
+        run: |
+          cat > probe2.mjs <<'EOF'
+import { chromium } from 'playwright';
+const CDN = 'https://sportsapicdn-desktop.betking.com';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage'] });
+const ctx = await browser.newContext({ userAgent: UA, locale: 'en-US', viewport: { width: 1366, height: 900 } });
+await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => undefined }); });
+const page = await ctx.newPage();
+await page.goto(CDN + '/api/settings/globalvariables', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch((e) => console.log('goto err', e.message));
+for (let i = 0; i < 12; i++) {
+  const t = await page.title().catch(() => '');
+  console.log('TITRE', i, JSON.stringify(t));
+  if (!/just a moment/i.test(t)) break;
+  await new Promise((r) => setTimeout(r, 2500));
+}
+const menu = await page.evaluate(async (p) => {
+  try { const r = await fetch(p, { headers: { accept: 'application/json, text/plain, */*' } }); return { s: r.status, t: (await r.text()).slice(0, 140) }; }
+  catch (e) { return { s: 0, t: String(e) }; }
+}, '/api/feeds/prematch/matches/custommenu/en/4');
+console.log('MENU', menu.s, String(menu.t).replace(/\s+/g, ' '));
+await browser.close();
+EOF
+          node probe2.mjs
