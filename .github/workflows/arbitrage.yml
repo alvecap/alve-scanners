@@ -12,13 +12,12 @@ on:
   schedule:
     - cron: "5 0,6,12,18 * * *"
 
-concurrency:
-  group: arbitrage-${{ matrix.mode }}-${{ matrix.sport }}
-  cancel-in-progress: true
-
 jobs:
   scan:
     name: ${{ matrix.mode }} — ${{ matrix.sport }}
+    concurrency:
+      group: arbitrage-${{ matrix.mode }}-${{ matrix.sport }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
