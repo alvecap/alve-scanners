@@ -9,8 +9,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Playwright
-        run: npm i playwright@1.49.1 --no-audit --no-fund && npx playwright install --with-deps chromium
+      - run: npm i playwright@1.49.1 --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Sonde
         run: |
           cat > probe.js <<'EOF'
@@ -22,34 +21,32 @@ jobs:
             const seen = new Map();
             page.on('response', async (res) => {
               try {
-                const req = res.request();
-                const type = req.resourceType();
-                if (type !== 'xhr' && type !== 'fetch') return;
+                const t = res.request().resourceType();
+                if (t !== 'xhr' && t !== 'fetch') return;
                 const u = res.url();
                 if (seen.has(u)) return;
-                const ct = res.headers()['content-type'] || '';
-                let head = '';
-                if (/json/.test(ct)) head = (await res.text()).slice(0, 200);
-                seen.set(u, { status: res.status(), ct: ct.slice(0, 30), head });
+                const body = await res.text().catch(() => '');
+                seen.set(u, { status: res.status(), len: body.length, head: body.slice(0, 260) });
               } catch {}
             });
-            await page.goto('https://sportcash.ci/sport-home', { waitUntil: 'domcontentloaded', timeout: 60000 });
-            await page.waitForTimeout(6000);
+            await page.goto('https://sportcash.ci/sport', { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await page.waitForTimeout(7000);
             for (const t of ['Accepter', 'Accetta', 'Tout accepter']) {
               const b = page.locator('button:has-text("' + t + '")').first();
               if (await b.count()) { await b.click().catch(() => {}); break; }
             }
-            await page.waitForTimeout(4000);
-            // tenter d'ouvrir le football dans l'app sport
-            for (const sel of ['text=Football', 'text=FOOTBALL', '[title="Football"]']) {
-              const el = page.locator(sel).first();
-              if (await el.count()) { await el.click({ timeout: 5000 }).catch(() => {}); break; }
+            await page.waitForTimeout(3000);
+            for (const label of ['Champions League', 'Football', 'Premier League']) {
+              const el = page.locator('text=' + label).first();
+              if (await el.count()) { await el.click({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(9000); break; }
             }
-            await page.waitForTimeout(8000);
-            console.log('XHR (' + seen.size + ')');
-            for (const [u, v] of seen) console.log('---', v.status, v.ct, '|', u, '|', v.head.replace(/\s+/g, ' '));
-            const conf = await page.evaluate(() => (window.appConfig ? JSON.stringify(window.appConfig).slice(0, 1500) : 'no appConfig'));
-            console.log('APPCONFIG:', conf);
+            const url = page.url();
+            const txt = (await page.innerText('body')).replace(/\s+/g, ' ').slice(0, 400);
+            console.log('URL:', url);
+            console.log('TEXTE:', txt);
+            const big = [...seen.entries()].filter(([, v]) => v.len > 3000);
+            console.log('GROS (' + big.length + ')');
+            for (const [u, v] of big) console.log('===', v.status, v.len, '|', u, '|', v.head.replace(/\s+/g, ' '));
             await browser.close();
           })();
           EOF
