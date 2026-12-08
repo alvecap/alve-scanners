@@ -49,9 +49,6 @@ jobs:
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: npm run build
 
-      # BetKing est derrière Cloudflare : ses cotes ne se lisent que depuis un vrai
-      # Chromium lancé sur le runner. Sans ce navigateur, BetKing ne remonte aucune
-      # opportunité (il ne joue qu'en pré-match, d'où la condition).
       - name: Navigateur (BetKing)
         if: matrix.mode == 'prematch'
         working-directory: ${{ runner.temp }}/code/arbitrage-service
@@ -63,13 +60,10 @@ jobs:
         env:
           WEBHOOK_URL: https://al-ve-pro.base44.app/functions/arbitrageWebhook
           WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
-          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
-          JINA_API_KEY_2: ${{ secrets.JINA_API_KEY_2 }}
           SCAN_SPORTS: ${{ matrix.sport }}
           SCAN_DURATION_MINUTES: ${{ github.event.inputs.duration || '350' }}
           PREMATCH_DURATION_MINUTES: ${{ github.event.inputs.duration || '350' }}
           LIVE_INTERVAL_MS: "7000"
-          PROXY_CACHE_TTL_MS: "10000"
           PREMATCH_INTERVAL_MS: "300000"
           HORIZON_HOURS: "72"
           MAX_MATCHES: ${{ matrix.mode == 'prematch' && '5000' || matrix.sport == 'football' && '9007199254740991' || '150' }}
