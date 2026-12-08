@@ -28,26 +28,5 @@ jobs:
       - name: Sonde navigateur BetKing
         working-directory: ${{ runner.temp }}/code/arbitrage-service
         run: |
-          cat > probe2.mjs <<'EOF'
-import { chromium } from 'playwright';
-const CDN = 'https://sportsapicdn-desktop.betking.com';
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage'] });
-const ctx = await browser.newContext({ userAgent: UA, locale: 'en-US', viewport: { width: 1366, height: 900 } });
-await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => undefined }); });
-const page = await ctx.newPage();
-await page.goto(CDN + '/api/settings/globalvariables', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch((e) => console.log('goto err', e.message));
-for (let i = 0; i < 12; i++) {
-  const t = await page.title().catch(() => '');
-  console.log('TITRE', i, JSON.stringify(t));
-  if (!/just a moment/i.test(t)) break;
-  await new Promise((r) => setTimeout(r, 2500));
-}
-const menu = await page.evaluate(async (p) => {
-  try { const r = await fetch(p, { headers: { accept: 'application/json, text/plain, */*' } }); return { s: r.status, t: (await r.text()).slice(0, 140) }; }
-  catch (e) { return { s: 0, t: String(e) }; }
-}, '/api/feeds/prematch/matches/custommenu/en/4');
-console.log('MENU', menu.s, String(menu.t).replace(/\s+/g, ' '));
-await browser.close();
-EOF
+          node -e "require('fs').writeFileSync('probe2.mjs', Buffer.from('aW1wb3J0IHsgY2hyb21pdW0gfSBmcm9tICdwbGF5d3JpZ2h0JzsKY29uc3QgQ0ROID0gJ2h0dHBzOi8vc3BvcnRzYXBpY2RuLWRlc2t0b3AuYmV0a2luZy5jb20nOwpjb25zdCBVQSA9ICdNb3ppbGxhLzUuMCAoV2luZG93cyBOVCAxMC4wOyBXaW42NDsgeDY0KSBBcHBsZVdlYktpdC81MzcuMzYgKEtIVE1MLCBsaWtlIEdlY2tvKSBDaHJvbWUvMTI2LjAuMC4wIFNhZmFyaS81MzcuMzYnOwpjb25zdCBicm93c2VyID0gYXdhaXQgY2hyb21pdW0ubGF1bmNoKHsgaGVhZGxlc3M6IHRydWUsIGFyZ3M6IFsnLS1uby1zYW5kYm94JywgJy0tZGlzYWJsZS1ibGluay1mZWF0dXJlcz1BdXRvbWF0aW9uQ29udHJvbGxlZCcsICctLWRpc2FibGUtZGV2LXNobS11c2FnZSddIH0pOwpjb25zdCBjdHggPSBhd2FpdCBicm93c2VyLm5ld0NvbnRleHQoeyB1c2VyQWdlbnQ6IFVBLCBsb2NhbGU6ICdlbi1VUycsIHZpZXdwb3J0OiB7IHdpZHRoOiAxMzY2LCBoZWlnaHQ6IDkwMCB9IH0pOwphd2FpdCBjdHguYWRkSW5pdFNjcmlwdCgoKSA9PiB7IE9iamVjdC5kZWZpbmVQcm9wZXJ0eShuYXZpZ2F0b3IsICd3ZWJkcml2ZXInLCB7IGdldDogKCkgPT4gdW5kZWZpbmVkIH0pOyB9KTsKY29uc3QgcGFnZSA9IGF3YWl0IGN0eC5uZXdQYWdlKCk7CmF3YWl0IHBhZ2UuZ290byhDRE4gKyAnL2FwaS9zZXR0aW5ncy9nbG9iYWx2YXJpYWJsZXMnLCB7IHdhaXRVbnRpbDogJ2RvbWNvbnRlbnRsb2FkZWQnLCB0aW1lb3V0OiA0NTAwMCB9KS5jYXRjaCgoZSkgPT4gY29uc29sZS5sb2coJ2dvdG8gZXJyJywgZS5tZXNzYWdlKSk7CmZvciAobGV0IGkgPSAwOyBpIDwgMTI7IGkrKykgewogIGNvbnN0IHQgPSBhd2FpdCBwYWdlLnRpdGxlKCkuY2F0Y2goKCkgPT4gJycpOwogIGNvbnNvbGUubG9nKCdUSVRSRScsIGksIEpTT04uc3RyaW5naWZ5KHQpKTsKICBpZiAoIS9qdXN0IGEgbW9tZW50L2kudGVzdCh0KSkgYnJlYWs7CiAgYXdhaXQgbmV3IFByb21pc2UoKHIpID0+IHNldFRpbWVvdXQociwgMjUwMCkpOwp9CmNvbnN0IG1lbnUgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKGFzeW5jIChwKSA9PiB7CiAgdHJ5IHsgY29uc3QgciA9IGF3YWl0IGZldGNoKHAsIHsgaGVhZGVyczogeyBhY2NlcHQ6ICdhcHBsaWNhdGlvbi9qc29uLCB0ZXh0L3BsYWluLCAqLyonIH0gfSk7IHJldHVybiB7IHM6IHIuc3RhdHVzLCB0OiAoYXdhaXQgci50ZXh0KCkpLnNsaWNlKDAsIDE0MCkgfTsgfQogIGNhdGNoIChlKSB7IHJldHVybiB7IHM6IDAsIHQ6IFN0cmluZyhlKSB9OyB9Cn0sICcvYXBpL2ZlZWRzL3ByZW1hdGNoL21hdGNoZXMvY3VzdG9tbWVudS9lbi80Jyk7CmNvbnNvbGUubG9nKCdNRU5VJywgbWVudS5zLCBTdHJpbmcobWVudS50KS5yZXBsYWNlKC9ccysvZywgJyAnKSk7CmF3YWl0IGJyb3dzZXIuY2xvc2UoKTsK','base64').toString())"
           node probe2.mjs
