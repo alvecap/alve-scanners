@@ -1,0 +1,30 @@
+name: App — produits (toutes les 30 min)
+
+# Calendrier porté par GitHub (le plan de l'app ne fait pas tourner ses workflows).
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: produits
+  cancel-in-progress: false
+
+jobs:
+  taches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Déclencher les tâches « produits »
+        env:
+          CRON_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
+            -X POST "https://al-ve-pro.base44.app/functions/githubCron" \
+            -H "content-type: application/json" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            --max-time 600 \
+            -d '{"job":"produits"}')
+          echo "HTTP $code"
+          cat /tmp/out.json
+          test "$code" = "200"
