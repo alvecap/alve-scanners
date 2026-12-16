@@ -45,3 +45,8 @@ export const scTournament = (sportId, categoryId, tournamentId, timeoutMs = 1500
     `&sportId=${sportId}&categoryId=${categoryId}&tournamentId=${tournamentId}&idAggregata=1`,
     timeoutMs,
   );
+
+// Tous les marches d'UN match, relus a la demande : sert a CONFIRMER une jambe
+// juste avant de l'envoyer (getEvento?pal=<palinsesto>&avv=<match>).
+export const scEvento = (pal, avv, timeoutMs = 15000) =>
+  scGet('getEvento', `&pal=${pal}&avv=${avv}&idAggregata=1&isLive=false`, timeoutMs);
