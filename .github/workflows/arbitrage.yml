@@ -1,7 +1,8 @@
 name: Arbitrage — scanners
 
-# Dépôt public : minutes GitHub illimitées. Le code des scanners n'est pas ici :
-# il est téléchargé à chaque créneau depuis l'espace d'hébergement privé.
+# Dépôt public : minutes GitHub illimitées. TOUT le code des scanners vit ici
+# (src/ + arbitrage-service/) : une correction poussée dans ce dépôt est celle
+# qui tourne au créneau suivant. Aucun téléchargement externe.
 
 on:
   workflow_dispatch:
@@ -28,34 +29,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Récupérer le code des scanners
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          curl -fsSL -H "Authorization: Bearer $HF_TOKEN" \
-            "https://huggingface.co/spaces/verol333/bot/raw/main/source.b64" -o "$RUNNER_TEMP/source.b64"
-          mkdir -p "$RUNNER_TEMP/code"
-          base64 -d "$RUNNER_TEMP/source.b64" | tar xz -C "$RUNNER_TEMP/code" --strip-components=1
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
 
       - name: Dépendances
-        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        working-directory: arbitrage-service
         run: npm install --no-audit --no-fund
 
       - name: Build
-        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        working-directory: arbitrage-service
         run: npm run build
 
       - name: Navigateur (BetKing)
         if: matrix.mode == 'prematch'
-        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        working-directory: arbitrage-service
         run: npx playwright install --with-deps chromium
 
       - name: Boucle de scan
-        working-directory: ${{ runner.temp }}/code/arbitrage-service
+        working-directory: arbitrage-service
         run: node dist/action.min.js ${{ matrix.mode }}
         env:
           WEBHOOK_URL: https://al-ve-pro.base44.app/functions/arbitrageWebhook
