@@ -22,9 +22,23 @@ const SIMULATED_RE = /\b(srl|simulated|esoccer|e-?soccer|e-?football|efootball|c
 
 const cache = new Map();
 
+// ⚠️ DUREE DE VIE DU CACHE (16/12/2026) : le cache n'expirait JAMAIS. Un prix lu
+// une fois etait resservi a chaque cycle, y compris quand le book l'avait change
+// — d'ou des cotes fantomes (Real Avila - Real Madrid : 3.64 servi alors que le
+// site affichait 1.89). Au-dela de cette duree, la cote est consideree inconnue :
+// le match n'est pas compare tant qu'il n'a pas ete relu.
+const CACHE_TTL_MS = 3 * 60 * 1000;
+
 /** Cotes du match, telles que relevees pendant le listage du cycle. */
 export function scTakeOdds(id) {
-  return cache.get(String(id)) || {};
+  const e = cache.get(String(id));
+  if (!e || Date.now() - e.at > CACHE_TTL_MS) return {};
+  return e.odds;
+}
+
+/** Palinsesto du match (necessaire pour relire SON evenement a la demande). */
+export function scPalOf(id) {
+  return cache.get(String(id))?.pal ?? null;
 }
 
 /** « 20261209 20:00:00 » (UTC) -> millisecondes. */
@@ -87,7 +101,7 @@ export async function listSportcash({ sport = 'football', live = false, horizonH
         // Un match sans aucun marche mappe n'a rien a comparer.
         if (odds.match_1 == null && odds.dc_1X == null && odds.btts_yes == null) continue;
         seen.add(id);
-        cache.set(id, odds);
+        cache.set(id, { odds, pal: ev.p, at: Date.now() });
         matches.push({ id, home: home.trim(), away: away.trim(), league: tour.league, start, live: false });
         if (matches.length >= MAX_MATCHES) break;
       }
