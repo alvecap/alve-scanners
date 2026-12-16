@@ -1,0 +1,34 @@
+name: App — tâches planifiées (Base44)
+
+# Le plan de l'application ne fait pas tourner ses workflows planifiés.
+# Le calendrier est donc porté ici : un seul appel déclenche les tâches
+# internes (paiements restés en attente, commandes jamais confirmées,
+# relance des paiements abandonnés, purge des opportunités d'arbitrage).
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: app-cron
+  cancel-in-progress: false
+
+jobs:
+  taches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Déclencher les tâches de l'application
+        env:
+          CRON_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
+            -X POST "https://al-ve-pro.base44.app/functions/githubCron" \
+            -H "content-type: application/json" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            --max-time 600 \
+            -d '{"job":"all"}')
+          echo "HTTP $code"
+          cat /tmp/out.json
+          test "$code" = "200"
