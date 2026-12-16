@@ -1,0 +1,38 @@
+name: App — programme du jour
+
+# Collecte, analyse et mise en cache de la montante. Le plan de l'app ne fait
+# pas tourner ses workflows : le calendrier vit ici.
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: programme
+  cancel-in-progress: false
+
+jobs:
+  programme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Étape
+        env:
+          CRON_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          call() {
+            echo "— $1"
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
+              -X POST "https://al-ve-pro.base44.app/functions/githubCron" \
+              -H "content-type: application/json" -H "x-cron-secret: $CRON_SECRET" \
+              --max-time 900 -d "{\"job\":\"$1\"}")
+            echo "HTTP $code"; cat /tmp/out.json; echo
+          }
+          call programme_collecte
+          call programme_collecte
+          call programme_analyse
+          call programme_analyse
+          call programme_analyse
+          call programme_affiner
+          call programme_affiner
+          call programme_cache
