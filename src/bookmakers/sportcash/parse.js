@@ -38,12 +38,27 @@ export function scFlatOdds(ev) {
   const byCode = new Map();
   for (const m of ev?.scs || []) if (!byCode.has(m.cs)) byCode.set(m.cs, m);
 
+  // CONTROLE D'INTEGRITE : un bookmaker ne vend jamais un marche dont la somme
+  // des probabilites est inferieure a 1 — il perdrait sur toutes les issues.
+  // Mesure du 16/12/2026 sur ce book : "les deux equipes marquent" servi a
+  // 3.64 / 1.63 (somme 0.888) sur Real Avila - Real Madrid alors que le site
+  // affichait 1.89 / 1.75 (somme 1.10). La paire fabriquait un faux surebet a
+  // +11 %. Une valeur incoherente est donc ecartee a la source.
+  const sane = (prices) => {
+    const ok = prices.filter((v) => v != null);
+    if (ok.length < 2) return true;
+    return ok.reduce((s, v) => s + 1 / v, 0) >= 1;
+  };
+
   const final = byCode.get(3);
   if (final) {
     const s = final.eqs || [];
-    put(odds, 'match_1', num(s[0]?.q), ev, final, s[0]);
-    put(odds, 'match_X', num(s[1]?.q), ev, final, s[1]);
-    put(odds, 'match_2', num(s[2]?.q), ev, final, s[2]);
+    const p1 = num(s[0]?.q), px = num(s[1]?.q), p2 = num(s[2]?.q);
+    if (sane([p1, px, p2])) {
+      put(odds, 'match_1', p1, ev, final, s[0]);
+      put(odds, 'match_X', px, ev, final, s[1]);
+      put(odds, 'match_2', p2, ev, final, s[2]);
+    }
   }
 
   const dc1x = byCode.get(15);
@@ -57,8 +72,12 @@ export function scFlatOdds(ev) {
 
   const btts = byCode.get(18);
   if (btts) {
-    put(odds, 'btts_yes', num(btts.eqs?.[0]?.q), ev, btts, btts.eqs?.[0]);
-    put(odds, 'btts_no', num(btts.eqs?.[1]?.q), ev, btts, btts.eqs?.[1]);
+    const yes = num(btts.eqs?.[0]?.q);
+    const no = num(btts.eqs?.[1]?.q);
+    if (sane([yes, no])) {
+      put(odds, 'btts_yes', yes, ev, btts, btts.eqs?.[0]);
+      put(odds, 'btts_no', no, ev, btts, btts.eqs?.[1]);
+    }
   }
 
   return odds;
