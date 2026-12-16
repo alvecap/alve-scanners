@@ -646,7 +646,31 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     if (!b) return;
     const matches = [...ids].map((id) => matchesIdxByBook.get(bookKey)?.get(id)).filter(Boolean);
     if (!matches.length) return;
-    const map = await readOddsSafe(b, matches, { ...listOpts, noCache: true });
+    // ⚠️ TRIPLE LECTURE (16/12/2026) : certains books renvoient DEUX prix
+    // différents pour le MÊME marché à quelques secondes d'intervalle. Mesure
+    // sur SportCash, « les deux équipes marquent » Benfica - Tondela : 3.13,
+    // puis 2.56, puis 3.13 de nouveau sur la même requête. Une lecture unique
+    // validait donc un prix gonflé et fabriquait un faux arbitrage (+9 % affiché
+    // alors que l'arbitrage n'existe pas). On lit trois fois et on garde le prix
+    // LE PLUS BAS observé : le profit est alors calculé sur la cote la plus
+    // défavorable réellement servie par le bookmaker.
+    const passes = [];
+    for (let k = 0; k < 3; k++) {
+      passes.push(await readOddsSafe(b, matches, { ...listOpts, noCache: true }));
+      if (k < 2) await new Promise((r) => setTimeout(r, 400));
+    }
+    const map = new Map();
+    for (const pass of passes) {
+      for (const [id, odds] of pass) {
+        const prev = map.get(id);
+        if (!prev) { map.set(id, { ...odds }); continue; }
+        for (const [k2, val] of Object.entries(odds || {})) {
+          if (k2 === '_ids' || typeof val !== 'number') continue;
+          const before = prev[k2];
+          prev[k2] = typeof before === 'number' ? Math.min(before, val) : val;
+        }
+      }
+    }
     freshOdds.set(bookKey, map);
     // Heure exacte à laquelle CE book a rendu ses cotes : c'est elle qui est
     // portée par la jambe, pas l'heure de fin du book le plus lent.
