@@ -1,0 +1,30 @@
+name: Cotes croisées — couverture de scores
+
+# Relève les cotes 1win, BetPawa et Congobet des matchs à venir, pour que le
+# plan de couverture prenne la meilleure cote de chaque pari.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/20 6-23 * * *"
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Dépendances (flux 1win)
+        run: npm install ws@8 --no-audit --no-fund --no-save
+
+      - name: Relevé des cotes
+        env:
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          APP_URL: https://al-ve-pro.base44.app
+          MAX_MATCHES: "40"
+          HORIZON_HOURS: "6"
+        run: node scanners/cover-odds.mjs
