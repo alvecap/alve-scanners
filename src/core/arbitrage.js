@@ -44,7 +44,7 @@ export function pushArb(out, family, aLabel, aOdd, aBook, bLabel, bOdd, bBook, a
   // SportCash 3.29 (son « ne marquent pas » à 1.26) contre 1xbet 1.63, lnbpari
   // 1.61, betmomo 1.60 et maxibet 1.60 — soit +8,4 % affiché alors qu'aucun
   // arbitrage n'existe. Au-delà du plafond, la paire est écartée.
-  if (family === 'BTTS' && profit > 6) return;
+  if (family === 'BTTS' && profit > 4) return;
   const stakeA = (1 / aOdd) / invSum * 100;
   const stakeB = (1 / bOdd) / invSum * 100;
   out.push({
