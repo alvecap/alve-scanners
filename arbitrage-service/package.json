@@ -1,0 +1,23 @@
+{
+  "name": "arbitrage-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild ../src/cli.js --bundle --platform=node --format=esm --target=node20 --minify --packages=external --outfile=dist/action.min.js",
+    "test:betclic": "node --experimental-default-type=module --test ../src/bookmakers/betclic/mapping.test.mjs",
+    "test:mappings": "node --experimental-default-type=module --test ../src/bookmakers/*/mapping.test.mjs",
+    "test:core": "node --experimental-default-type=module --test ../src/core/matching.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "got-scraping": "^4.2.1",
+    "playwright": "1.47.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
+}
