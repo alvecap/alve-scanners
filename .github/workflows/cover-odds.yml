@@ -7,10 +7,14 @@ on:
   schedule:
     - cron: "*/20 6-23 * * *"
 
+concurrency:
+  group: cover-odds
+  cancel-in-progress: false
+
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +29,8 @@ jobs:
         env:
           WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
           APP_URL: https://al-ve-pro.base44.app
-          MAX_MATCHES: "40"
-          HORIZON_HOURS: "6"
+          MAX_MATCHES: "80"
+          HORIZON_HOURS: "24"
+          LOOP_MINUTES: "12"
+          RUN_HOURS: "4.5"
         run: node scanners/cover-odds.mjs
