@@ -18,7 +18,9 @@ async function sendWebhook(payload) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 15_000);
   try {
-    const bodyStr = JSON.stringify(payload);
+    // Cotes deja converties en cotes jouables (voir core/bookOdds.js) :
+    // le backend ne doit pas les reconvertir.
+    const bodyStr = JSON.stringify({ ...payload, odds_net: true });
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret || '' },
