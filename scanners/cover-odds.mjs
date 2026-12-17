@@ -106,7 +106,7 @@ async function collectCongobet(targets) {
         if (it.active === false || it.bettingAllowed === false) continue;
         const o = Number(it.odds);
         if (!isFinite(o) || o <= 1) continue;
-        sels.push({ g: bt.name, n: it.shortName, o });
+        sels.push({ g: bt.name, n: it.shortName, o, sid: it.id });
       }
     }
     await send(t, "congobet", best.e.id, best.e.homeTeamName, best.e.awayTeamName, sels.slice(0, 900));
@@ -153,7 +153,7 @@ async function collectBetpawa(targets) {
           if (p.suspended) continue;
           const o = Number(p.odds);
           if (!isFinite(o) || o <= 1) continue;
-          sels.push({ g, n: p.name, o, h: p.handicap != null && p.handicap !== "" ? Number(p.handicap) : null });
+          sels.push({ g, n: p.name, o, h: p.handicap != null && p.handicap !== "" ? Number(p.handicap) : null, sid: p.id });
         }
       }
     }
@@ -263,7 +263,7 @@ async function collectOnewin(targets) {
         if (Number(o.status) !== 1) continue;
         const odd = Number(o.cf);
         if (!isFinite(odd) || odd <= 1) continue;
-        sels.push({ g: name, n: o.name, o: odd, h: o.vars && o.vars.v1 != null && o.vars.v1 !== "" ? Number(o.vars.v1) : null, oc: o.outcome || "" });
+        sels.push({ g: name, n: o.name, o: odd, h: o.vars && o.vars.v1 != null && o.vars.v1 !== "" ? Number(o.vars.v1) : null, oc: o.outcome || "", sid: o.id });
       }
     }
     await send(p.t, "onewin", p.e.id, p.home, p.away, sels.slice(0, 900));
