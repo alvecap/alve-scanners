@@ -6,6 +6,7 @@ import { dropInconsistentPairs } from '../core/markets.js';
 import { compareTwoBooks, compareTennisTwoBooks, compareBasketTwoBooks, compareHockeyTwoBooks, compareVolleyballTwoBooks, compareHandballTwoBooks, dedupeOpportunities, setLiveMode, takeLiveDeadPairs } from '../core/arbitrage.js';
 import { config } from '../config.js';
 import { matchUrl } from './urls.js';
+import { playableOdd } from '../core/bookOdds.js';
 
 export const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 
@@ -712,6 +713,11 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     const freshB = oddsB[key.b];
     if (freshA == null || freshB == null) { trackReject(o, 'missingFresh'); continue; }
     if (freshA <= 1 || freshB <= 1 || freshA > 80 || freshB > 80) { trackReject(o, 'badRange'); continue; }
+    // COTE REELLEMENT JOUABLE : le flux 1xBet donne la cote BRUTE, son site
+    // affiche et paie la cote nette de sa taxe sur les gains. Profit, mises
+    // et cotes envoyees a l'app sont calcules sur la cote du site.
+    const payA = playableOdd(o.leg_a_book, freshA);
+    const payB = playableOdd(o.leg_b_book, freshB);
     // Drift check : rejette si cote a bouge de >DRIFT_MAX entre candidate et fresh.
     // Cote candidate = o.leg_a_odd / o.leg_b_odd (lues depuis readOdds cache).
     // Cote fresh = freshA / freshB (refetch noCache=true).
@@ -724,7 +730,7 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     driftSamples.push({ book_a: o.leg_a_book, book_b: o.leg_b_book, driftA, driftB });
     if (driftA > DRIFT_MAX || driftB > DRIFT_MAX) { trackReject(o, 'unstableDrift'); continue; }
     if (driftRelA > DRIFT_REL_MAX || driftRelB > DRIFT_REL_MAX) { trackReject(o, 'unstableDrift'); continue; }
-    const invSum = 1 / freshA + 1 / freshB;
+    const invSum = 1 / payA + 1 / payB;
     if (invSum >= 1) { trackReject(o, 'noArb'); continue; }
     const profit = (1 - invSum) * 100;
     if (profit < minProfit) { trackReject(o, 'lowProfit'); continue; }
@@ -734,8 +740,8 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     if (profit > config.scan.maxProfitSanity) { trackReject(o, 'capMax'); continue; }
     // Cote fraîche → on met à jour l'opp avec la valeur re-lue et on ajoute les timestamps.
     const fetchedMs = o.verify?.odds_fetched_at ? Date.parse(o.verify.odds_fetched_at) : confirmedAtMs;
-    const stakeA = (1 / freshA) / invSum * 100;
-    const stakeB = (1 / freshB) / invSum * 100;
+    const stakeA = (1 / payA) / invSum * 100;
+    const stakeB = (1 / payB) / invSum * 100;
     // Live : capture score/minute au moment du re-fetch (state réel de l'alerte).
     let liveAtConfirm = null;
     if (freshLiveByBook) {
@@ -757,8 +763,8 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     // au re-fetch — ca sauve les opps qui auraient sinon eu leg_a_coupon:null.
     // Sinon on refresh juste price/read_at (les _ids sont stables entre init
     // et confirm pour un meme match).
-    const legAfreshRounded = Math.round(freshA * 100) / 100;
-    const legBfreshRounded = Math.round(freshB * 100) / 100;
+    const legAfreshRounded = Math.round(payA * 100) / 100;
+    const legBfreshRounded = Math.round(payB * 100) / 100;
     const readAtA = readDoneAt.get(o.leg_a_book) || confirmedAt;
     const readAtB = readDoneAt.get(o.leg_b_book) || confirmedAt;
     const legAcouponRefreshed = o.leg_a_coupon
