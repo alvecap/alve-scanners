@@ -273,26 +273,50 @@ async function collectOnewin(targets) {
 }
 
 // ─────────────────────────── PROGRAMME ───────────────────────────
-const started = Date.now();
+// Un seul passage ne suffit pas : les cotes bougent et les matchs du jour
+// entrent dans la fenêtre au fil des heures. Le job tourne donc en boucle
+// (RUN_HOURS) et refait un relevé toutes les LOOP_MINUTES.
+const LOOP_MINUTES = Number(process.env.LOOP_MINUTES || 0);
+const RUN_HOURS = Number(process.env.RUN_HOURS || 0);
+
 if (!SECRET) {
   console.error("[cover-odds] WEBHOOK_SECRET absent : rien à faire");
   process.exit(1);
 }
 
-const targetRes = await api("/functions/coverOddsTargets", { hours: HOURS, limit: MAX_MATCHES });
-const targets = (targetRes && targetRes.matches) || [];
-console.log("[cover-odds] " + targets.length + " match(s) à relever sur " + HOURS + " h");
-if (!targets.length) process.exit(0);
+async function pass() {
+  const started = Date.now();
+  const targetRes = await api("/functions/coverOddsTargets", { hours: HOURS, limit: MAX_MATCHES });
+  const targets = (targetRes && targetRes.matches) || [];
+  console.log("[cover-odds] " + targets.length + " match(s) à relever sur " + HOURS + " h");
+  if (!targets.length) return;
 
-const results = {};
-for (const entry of [["congobet", collectCongobet], ["betpawa", collectBetpawa], ["onewin", collectOnewin]]) {
-  const name = entry[0];
-  try {
-    results[name] = await entry[1](targets);
-  } catch (e) {
-    results[name] = "erreur : " + (e && e.message ? e.message : String(e));
+  const results = {};
+  for (const entry of [["congobet", collectCongobet], ["betpawa", collectBetpawa], ["onewin", collectOnewin]]) {
+    const name = entry[0];
+    try {
+      results[name] = await entry[1](targets);
+    } catch (e) {
+      results[name] = "erreur : " + (e && e.message ? e.message : String(e));
+    }
+    console.log("[cover-odds] " + name + " → " + results[name]);
   }
-  console.log("[cover-odds] " + name + " → " + results[name]);
+  console.log("[cover-odds] passage terminé en " + Math.round((Date.now() - started) / 1000) + "s");
 }
 
-console.log("[cover-odds] terminé en " + Math.round((Date.now() - started) / 1000) + "s");
+if (!LOOP_MINUTES || !RUN_HOURS) {
+  await pass();
+  process.exit(0);
+}
+
+const deadline = Date.now() + RUN_HOURS * 3600 * 1000;
+while (Date.now() < deadline) {
+  try {
+    await pass();
+  } catch (e) {
+    console.error("[cover-odds] passage en erreur : " + (e && e.message ? e.message : String(e)));
+  }
+  if (Date.now() >= deadline) break;
+  await new Promise((r) => setTimeout(r, LOOP_MINUTES * 60000));
+}
+console.log("[cover-odds] boucle terminée");
