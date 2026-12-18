@@ -129,10 +129,16 @@ const CYCLE_TIMEOUT_LIVE_MS = 120_000;
 function withTimeout(promise, ms, label) {
   let t;
   const guard = new Promise((_, rej) => { t = setTimeout(() => {
-    // Promise.race alone left the old scan running and launched another one.
-    // Terminate the worker to release its sockets and CPU before supervisor restart.
-    console.error(`watchdog: ${label} > ${ms / 1000}s; stopping worker before restart`);
-    process.exit(1);
+    // CORRECTIF 2026-12-18 : le watchdog tuait TOUT le créneau.
+    // `process.exit(1)` terminait le processus, donc le job GitHub passait en
+    // échec : plus aucun cycle jusqu'au cron suivant (6 h plus tard), et le
+    // football disparaissait de l'écran. Mesure : cycle normal ~114 s, budget
+    // 1020 s ; un seul cycle bloqué suffisait à perdre les 5 h 50 du créneau
+    // (job « prematch  football » en échec le 18/12 à 15 h 14).
+    // On REJETTE désormais : doAllSports attrape l'erreur par sport, marque ERR
+    // et la boucle enchaîne le cycle suivant. Le job survit.
+    console.error(`watchdog: ${label} > ${ms / 1000}s; cycle abandonné, la boucle continue`);
+    rej(new Error(`watchdog: ${label} > ${ms / 1000}s`));
   }, ms); });
   return Promise.race([promise, guard]).finally(() => clearTimeout(t));
 }
