@@ -11,11 +11,13 @@ on:
         description: Durée d'un créneau en minutes
         default: "350"
   schedule:
-    - # Déclencheur toutes les 2 h : chaque créneau dure 350 min et un nouveau run
-    # remplace le précédent (cancel-in-progress). Si GitHub oublie un déclenchement
-    # — cas réel du 22/12/2026 : créneau de 06:05 jamais lancé, 6 h sans scan — le
-    # run en cours couvre encore les 2 à 3 déclenchements suivants.
+    # Filet de sécurité seulement : GitHub n'honore ce calendrier qu'irrégulièrement.
+    # La continuité vient du job « relais » plus bas, pas d'ici.
     - cron: "5 */2 * * *"
+
+permissions:
+  actions: write
+  contents: read
 
 jobs:
   scan:
@@ -45,6 +47,9 @@ jobs:
         working-directory: arbitrage-service
         run: npm run build
 
+      # BetKing est derrière Cloudflare : ses cotes ne se lisent que depuis un vrai
+      # Chromium lancé sur le runner. Sans ce navigateur, BetKing ne remonte aucune
+      # opportunité (il ne joue qu'en pré-match, d'où la condition).
       - name: Navigateur (BetKing)
         if: matrix.mode == 'prematch'
         working-directory: arbitrage-service
@@ -65,3 +70,18 @@ jobs:
           MAX_MATCHES: ${{ matrix.mode == 'prematch' && '5000' || matrix.sport == 'football' && '9007199254740991' || '150' }}
           MIN_PROFIT_LIVE: "0.5"
           MIN_PROFIT_PREMATCH: "0.5"
+
+  # Relais : au bout de 5 h, ce job déclenche le créneau suivant. Le nouveau run
+  # se construit puis démarre ses boucles, ce qui remplace proprement celles qui
+  # tournent encore (cancel-in-progress) : aucun trou, sans dépendre du calendrier.
+  relais:
+    name: relais — créneau suivant
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Lancer le créneau suivant
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sleep 18000
+          gh workflow run arbitrage.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f duration=350
