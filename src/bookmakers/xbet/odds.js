@@ -7,6 +7,10 @@ function iterate(g, cb) {
   for (const sub of g.E) {
     for (const it of (Array.isArray(sub) ? sub : [sub])) {
       if (it?.C == null) continue;
+      // 22/12/2026 : 1xBet marque d'un cadenas (B = true) les cotes fermées tout
+      // en gardant leur dernier prix. Mesuré en direct : 36 cotes fermées encore
+      // chiffrées sur 60 matchs. Une cote fermée n'est pas jouable : on ne la lit pas.
+      if (it.B) continue;
       const c = parseFloat(it.C);
       if (!isNaN(c) && c > 1) cb(it, c);
     }
