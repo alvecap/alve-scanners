@@ -88,10 +88,25 @@ function yesNo(odds, m, kYes, kNo) {
   }
 }
 
+// 22/12/2026 : Betika garde dans son flux les sélections FERMÉES (odd_active = 0)
+// avec leur dernier prix. Mesuré en direct : « 1 ou 2 » à 5.20 fermé sur un 1-1 à
+// la 90e, « Nul » à 6.75 sur un 3-3 à la 91e (surebet affiché à 58 %). Une
+// sélection ou un marché fermé n'est pas jouable : on ne les lit pas.
+const closed = (v) => v != null && Number(v) === 0;
+function openMarkets(markets) {
+  const out = [];
+  for (const m of Array.isArray(markets) ? markets : []) {
+    if (closed(m?.market_active)) continue;
+    const odds = (m?.odds || []).filter((o) => !closed(o?.odd_active) && !closed(o?.market_active));
+    if (odds.length) out.push({ ...m, odds });
+  }
+  return out;
+}
+
 export function betikaFlatOdds(markets, { sport = 'football' } = {}) {
   if (sport !== 'football') return {};
   const odds = {};
-  for (const m of Array.isArray(markets) ? markets : []) {
+  for (const m of openMarkets(markets)) {
     switch (String(m.sub_type_id)) {
       case '1': threeWay(odds, m, 'match_1', 'match_X', 'match_2'); break;
       case '10': doubleChance(odds, m, 'dc_'); break;
