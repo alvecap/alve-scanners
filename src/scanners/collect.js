@@ -46,7 +46,8 @@ async function listSafe(book, opts) {
 // (marché voisin, autre période, côté périmé) — voir core/markets.js.
 function cleanOdds(bookKey, matchId, odds, sport, live = false) {
   const clean = sanitizeForSport(odds, sport);
-  if (live && sport === 'football') stripHalfMarkets(bookKey, clean);
+  // 22/12/2026 : les marchés de mi-temps ne sont plus écartés en direct. Une paire
+  // fausse doit s'afficher pour qu'on remonte à sa cause, pas être masquée.
   for (const d of dropInconsistentPairs(clean)) {
     log(`⛔ ${bookKey} #${matchId} paire incohérente retirée : ${d.key} ${d.a} + ${d.other} ${d.b} = ${d.sum}`);
   }
