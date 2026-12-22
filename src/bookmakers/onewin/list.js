@@ -49,11 +49,15 @@ function toMatch(m) {
 // ATP/WTA + cybertennis → filtrer par presence de parenthese avec pseudo.
 const isCyberTennisAvatar = (name) => /\s\([A-Za-z0-9_]{3,}\)$/.test(String(name || '').trim());
 
+// 1win étiquette chaque match : service = LIVE ou PREMATCH. Son API renvoie les
+// deux dans la même liste, quel que soit le filtre demandé : on trie ici.
+const isLiveItem = (m) => String(m?.service || '').toUpperCase() === 'LIVE';
+
 const isReal = (m) => m.id && m.home && m.away
   && !/\(v\)/i.test(m.home) && !/\(v\)/i.test(m.away)
   && !/replay/i.test(m.home) && !/replay/i.test(m.away)
   && !isCyberTennisAvatar(m.home) && !isCyberTennisAvatar(m.away)
-  && !/\bsrl\b|simulated|\besoccer\b|e-?soccer|\bcyber\b|\bvirtual\b|\besports?\b|\bfifa\b|\bpes\b|\be-?/i.test(`${m.home} ${m.away} ${m.league || ''}`);
+  && !/\bsrl\b|simulated|\besoccer\b|e-?soccer|cyber|\bvirtual\b|\be-?sports?\b|\be-?replays?\b|\(e\)|\bfifa\b|\bpes\b/i.test(`${m.home} ${m.away} ${m.league || ''}`);
 
 function sportIdsFor(sport) {
   const sid = WIN_SID[sport];
@@ -73,7 +77,7 @@ export async function listPrematch(sport = 'football') {
   }
   const out = new Map();
   const soon = Date.now() + 60_000;
-  for (const m of raw.map(toMatch).filter(isReal)) {
+  for (const m of raw.filter((x) => !isLiveItem(x)).map(toMatch).filter(isReal)) {
     if (m.start && m.start <= soon) continue; // déjà commencé = pas du pré-match
     if (!out.has(m.id)) out.set(m.id, m);
   }
@@ -89,7 +93,9 @@ export async function listLive(sport = 'football') {
     raw.push(...items);
   }
   const out = new Map();
-  for (const m of raw.map(toMatch).filter(isReal)) {
+  const tagged = raw.some((x) => x?.service);
+  for (const m of raw.filter((x) => !tagged || isLiveItem(x)).map(toMatch).filter(isReal)) {
+    if (m.start && m.start > Date.now()) continue; // pas encore commencé = pas du direct
     if (!out.has(m.id)) out.set(m.id, m);
   }
   return [...out.values()];
