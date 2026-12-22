@@ -36,7 +36,10 @@ export function pushArb(out, family, aLabel, aOdd, aBook, bLabel, bOdd, bBook, a
   const invSum = 1 / aOdd + 1 / bOdd;
   if (invSum >= 1) return;
   // Direct uniquement : paire complémentaire impossible = cote morte.
-  if (LIVE_MODE && invSum < LIVE_PAIR_FLOOR) { liveDeadPairs++; return; }
+  // 22/12/2026 — décision du propriétaire : AUCUN plafond. Une marge énorme en
+  // direct est comptée dans les journaux mais publiée telle quelle : elle
+  // signale une erreur de lecture à corriger à la source, pas à masquer.
+  if (LIVE_MODE && invSum < LIVE_PAIR_FLOOR) liveDeadPairs++;
   const profit = (1 - invSum) * 100;
   // ⚠️ PLAFOND PAR MARCHÉ (16/12/2026) : sur « les deux équipes marquent », un
   // écart de plus de 6 % entre deux books de détail n'existe pas — c'est une
@@ -44,7 +47,6 @@ export function pushArb(out, family, aLabel, aOdd, aBook, bLabel, bOdd, bBook, a
   // SportCash 3.29 (son « ne marquent pas » à 1.26) contre 1xbet 1.63, lnbpari
   // 1.61, betmomo 1.60 et maxibet 1.60 — soit +8,4 % affiché alors qu'aucun
   // arbitrage n'existe. Au-delà du plafond, la paire est écartée.
-  if (family === 'BTTS' && profit > 4) return;
   const stakeA = (1 / aOdd) / invSum * 100;
   const stakeB = (1 / bOdd) / invSum * 100;
   out.push({
@@ -296,7 +298,7 @@ export function compareTwoBooks(rawA, bookA, rawB, bookB, opts = {}) {
   const oa = normalizeAliases(rawA);
   const ob = normalizeAliases(rawB);
   // DIRECT : on écarte d'abord les marchés où les deux books se contredisent.
-  if (opts.live) dropLiveDivergentMarkets(oa, ob);
+  // (22/12/2026) plus d'écartement des marchés divergents : ils sont publiés.
   // Skip complet si orientations 1X2 divergent — évite les fake arbs 20-25%
   // sur matchs mal appariés (BetPawa senior vs autre book jeune, etc.).
   if (orientationsMismatch(oa, ob)) return [];
