@@ -551,7 +551,7 @@ export async function runScan({ live = false, horizonHours, minProfit, maxMatche
 
   if (live && liveHalf.n) log(`🧹 direct : ${liveHalf.n} cotes de mi-temps (1MT/2MT) écartées — servies en pré-match par ${[...liveHalf.books].join(', ')}`);
   const deadPairs = takeLiveDeadPairs();
-  if (live && deadPairs) log(`⛔ direct : ${deadPairs} paires complémentaires impossibles (cote morte/suspendue) écartées`);
+  if (live && deadPairs) log(`⛔ direct : ${deadPairs} paires à plus de 10 % publiées sans plafond — à vérifier à la source`);
 
   return {
     opportunities: confirmed,
@@ -728,7 +728,8 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     const driftRelA = candA ? driftA / candA : 0;
     const driftRelB = candB ? driftB / candB : 0;
     driftSamples.push({ book_a: o.leg_a_book, book_b: o.leg_b_book, driftA, driftB });
-    if (driftA > DRIFT_MAX || driftB > DRIFT_MAX) { trackReject(o, 'unstableDrift'); continue; }
+    // 22/12/2026 : la limite absolue de 0.10 rejetait une cote de 9.47 passée à
+    // 9.60 (1,4 %). Seule la variation relative de 3 % décide désormais.
     if (driftRelA > DRIFT_REL_MAX || driftRelB > DRIFT_REL_MAX) { trackReject(o, 'unstableDrift'); continue; }
     const invSum = 1 / payA + 1 / payB;
     if (invSum >= 1) { trackReject(o, 'noArb'); continue; }
@@ -737,7 +738,6 @@ async function confirmOpportunities(opps, matchesIdxByBook, usable, listOpts, mi
     // Pas de cap max côté confirmation : les vraies grosses arbs (10-50%)
     // doivent passer. Les fantômes doivent être éliminés en amont via un
     // parsing correct, pas par un seuil arbitraire.
-    if (profit > config.scan.maxProfitSanity) { trackReject(o, 'capMax'); continue; }
     // Cote fraîche → on met à jour l'opp avec la valeur re-lue et on ajoute les timestamps.
     const fetchedMs = o.verify?.odds_fetched_at ? Date.parse(o.verify.odds_fetched_at) : confirmedAtMs;
     const stakeA = (1 / payA) / invSum * 100;
