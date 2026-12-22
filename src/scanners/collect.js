@@ -51,6 +51,20 @@ function cleanOdds(bookKey, matchId, odds, sport, live = false) {
   for (const d of dropInconsistentPairs(clean)) {
     log(`⛔ ${bookKey} #${matchId} paire incohérente retirée : ${d.key} ${d.a} + ${d.other} ${d.b} = ${d.sum}`);
   }
+  // 22/12/2026 — Sivasspor - Samsunspor : 1win publiait « 2 » à 1.10 et « X2 » à
+  // 1.22 au même instant. Une double chance couvre deux issues : elle ne peut
+  // jamais payer plus que l'une des deux prise seule. Ce prix est un reste que le
+  // book n'a pas mis à jour ; il a fabriqué 116 faux surebets sur un seul match.
+  // Ce n'est pas un plafond de marge : c'est une contradiction interne au book.
+  for (const pfx of ['', 'ht_', 'h2_']) {
+    for (const [dc, a, b] of [['dc_1X', 'match_1', 'match_X'], ['dc_X2', 'match_X', 'match_2'], ['dc_12', 'match_1', 'match_2']]) {
+      const d = Number(clean[pfx + dc]), x = Number(clean[pfx + a]), y = Number(clean[pfx + b]);
+      if (!(d > 1 && x > 1 && y > 1) || d <= Math.min(x, y)) continue;
+      log(`⛔ ${bookKey} #${matchId} double chance contradictoire retirée : ${pfx}${dc} ${d} > ${pfx}${a} ${x} / ${pfx}${b} ${y}`);
+      delete clean[pfx + dc];
+      if (clean._ids) delete clean._ids[pfx + dc];
+    }
+  }
   return clean;
 }
 
