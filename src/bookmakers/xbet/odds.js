@@ -195,7 +195,12 @@ export async function getOdds(matchId, { live = false, noCache = false, sport = 
   // pour "sans cotes" alors que 1xBet les publie (recensement tennis du
   // 28/08/2026 : 4 matchs muets sur 13 apparies). On retente donc, sans cache,
   // avant de conclure au silence.
-  let gd = await viaWorker(url, { noCache: live || noCache });
+  // 22/12/2026 : la meme adresse relue sans marqueur anti-cache renvoie une COPIE
+  // ANCIENNE des cotes. Mesure sur Abel Moda - Volei Bauru (handicap +17.5) :
+  // 1.405 par l'adresse nue, 1.468 au meme instant avec le marqueur. Le pre-match
+  // lisait l'adresse nue : des cotes perimees fabriquaient de faux surebets.
+  // Toute lecture de cotes passe donc sans cache, en direct comme en pre-match.
+  let gd = await viaWorker(url, { noCache: true });
   if (!gd?.Value) gd = await viaWorker(url, { noCache: true });
   if (!gd?.Value) return null;
   const GE = gd.Value.GE || [];
@@ -289,7 +294,7 @@ export async function getOdds(matchId, { live = false, noCache = false, sport = 
     // entier. Deuxieme essai systematique avant d'abandonner le sous-jeu.
     const subUrl = (sid) => `${FEED}/service-api/${feedPath}/GetGameZip?id=${sid}&lng=fr&isSubGames=false&GroupEvents=true&countevents=250&grMode=4&country=${COUNTRY}&marketType=1&isNewBuilder=true`;
     const subs = await Promise.all(picked.slice(0, 6).map(async ({ sid, prefix }) => {
-      let sd = await viaWorker(subUrl(sid), { noCache: live });
+      let sd = await viaWorker(subUrl(sid), { noCache: true });
       if (!sd?.Value?.GE) sd = await viaWorker(subUrl(sid), { noCache: true });
       return { prefix, sid, GE: sd?.Value?.GE || null };
     }));
