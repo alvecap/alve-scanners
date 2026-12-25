@@ -55,6 +55,18 @@ jobs:
         working-directory: arbitrage-service
         run: npx playwright install --with-deps chromium
 
+      - name: Veilleur virtuel
+        if: matrix.mode == 'live' && matrix.sport == 'football'
+        run: node .github/scripts/live.mjs &
+        env:
+          APP_URL: https://al-ve-pro.base44.app
+          CRON_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          VIRTUAL_COOKIE: ${{ secrets.VIRTUAL_COOKIE }}
+          VIRTUAL_XHD: ${{ secrets.VIRTUAL_XHD }}
+          DURATION_MINUTES: "350"
+          POLL_MS: "2000"
+          TICK_MS: "10000"
+
       - name: Boucle de scan
         working-directory: arbitrage-service
         run: node dist/action.min.js ${{ matrix.mode }}
